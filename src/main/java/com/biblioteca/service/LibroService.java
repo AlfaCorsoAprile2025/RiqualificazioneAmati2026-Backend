@@ -17,14 +17,24 @@ public class LibroService {
         this.repository = repository;
     }
 
-    public List<Libro> getTutti()        { return repository.findAll(); }
+    public List<Libro> getTutti()       { return repository.findAll(); }
+
     public List<Libro> getLibri(LibroFilter filter, int page, int size) {
-        return repository.findFiltered(filter,page,size);
+        return repository.findFiltered(filter, page, size);
     }
 
-    public List<Libro> getDisponibili()  { return repository.findDisponibili(); }
-    public Optional<Libro> getById(Long id) { return repository.findById(id); }
-    public boolean deleteById(Long id) { return repository.delete(id);}
-    public boolean update(Libro libro) { return repository.update(libro);}
-    public boolean create(Libro libro) { return repository.create(libro);}
+    public List<Libro> getDisponibili() { return repository.findDisponibili(); }
+
+    public Optional<Libro> getById(String id) { return repository.findById(id); }
+
+    public Libro create(Libro libro)    { return repository.create(libro); }
+
+    public Optional<Libro> update(String id, Libro libro) {
+        return repository.findById(id).map(esistente -> {
+            libro.setId(id);
+            return repository.update(libro);
+        });
+    }
+
+    public boolean deleteById(String id) { return repository.delete(id); }
 }

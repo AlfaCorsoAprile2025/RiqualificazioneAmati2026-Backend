@@ -4,90 +4,74 @@ package com.biblioteca.repository;
 import com.biblioteca.model.libro.Libro;
 import com.biblioteca.model.libro.LibroEntity;
 import com.biblioteca.model.libro.LibroFilter;
+import com.mongodb.client.result.DeleteResult;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
+import java.awt.print.Book;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public class LibroRepository {
-    private final List<Libro> catalogo = new ArrayList<>(List.of(
-            new LibroEntity(1L, "Il Nome della Rosa", new ArrayList<>(List.of("Umberto Eco")), "978-88-452-0064-0", true),
-            new LibroEntity(2L, "Se questo è un uomo", new ArrayList<>(List.of("Primo Levi")), "978-88-06-18921-1", true),
-            new LibroEntity(3L, "I Promessi Sposi", new ArrayList<>(List.of("Alessandro Manzoni")), "978-88-17-17234-3", false),
-            new LibroEntity(4L, "Fondazione", new ArrayList<>(List.of("Isaac Asimov")), "978-88-04-33653-2", true),
-            new LibroEntity(5L, "Il Signore degli Anelli", new ArrayList<>(List.of("J.R.R. Tolkien")), "978-88-452-2616-9", false),
-            new LibroEntity(6L, "Harry Potter e la Pietra Filosofale", new ArrayList<>(List.of("J.K. Rowling")), "978-88-17-99999-0", true),
-            new LibroEntity(7L, "1984", new ArrayList<>(List.of("George Orwell")), "978-88-17-88888-1", true),
-            new LibroEntity(8L, "Il Gattopardo", new ArrayList<>(List.of("Giuseppe Tomasi di Lampedusa")), "978-88-17-77777-2", false),
-            new LibroEntity(9L, "La coscienza di Zeno", new ArrayList<>(List.of("Italo Svevo")), "978-88-17-66666-3", true),
-            new LibroEntity(10L, "Il piccolo principe", new ArrayList<>(List.of("Antoine de Saint-Exupéry")), "978-88-17-55555-4", true),
-            new LibroEntity(11L, "Dracula", new ArrayList<>(List.of("Bram Stoker")), "978-88-17-44444-5", false)
-    ));
+
+    private final MongoTemplate mongoTemplate;
+
+    public LibroRepository(MongoTemplate mongoTemplate) {
+        this.mongoTemplate = mongoTemplate;
+    }
 
     public List<Libro> findAll() {
-        return catalogo;
+        return mongoTemplate.findAll(Libro.class);
     }
 
-    public List<Libro> findFiltered(LibroFilter filter, int page, int size) {
-        return catalogo.stream()
-                .filter(l -> filter.getId() == null || l.getId().equals(filter.getId()))
-                .filter(l -> filter.getTitolo() == null || l.getTitolo().toLowerCase()
-                        .contains(filter.getTitolo().toLowerCase()))
-                .filter(l -> {
-                    if (filter.getAutori() == null || filter.getAutori().isEmpty()) return true;
-
-                    String autoreFiltro = filter.getAutori().get(0).trim().toLowerCase();
-
-                    return l.getAutori() != null &&
-                            l.getAutori().stream()
-                                    .map(String::toLowerCase)
-                                    .anyMatch(a -> a.contains(autoreFiltro));
-                })
-                .filter(l -> filter.getIsbn() == null || l.getIsbn().equals(filter.getIsbn()))
-                .filter(l -> filter.getDisponibile() == null || l.getDisponibile().equals(filter.getDisponibile()))
-                .skip((long) page * size)
-                .limit(size)
-                .toList();
-    }
-
-    public Optional<Libro> findById(Long id) {
-        return catalogo.stream().filter(l -> l.getId().equals(id)).findFirst();
+    public Optional<Libro> findById(String id) {
+        return Optional.ofNullable(mongoTemplate.findById(id, Libro.class));
     }
 
     public List<Libro> findDisponibili() {
-        return catalogo.stream().filter(Libro::getDisponibile).toList();
+        Query query = new Query(Criteria.where("disponibile").is(true));
+        return mongoTemplate.find(query, Libro.class);
     }
 
-    public Boolean create(Libro libro) {
-        if (libro == null)
-            return false;
-        try {
-            catalogo.add(libro);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+    public List<Libro> findFiltered(LibroFilter filter, int page, int size) {
+        Query query = new Query();
+
+        if (filter.getId() != null)
+            query.addCriteria(Criteria.where("_id").is(filter.getId()));
+        if (filter.getTitolo() != null)
+            query.addCriteria(Criteria.where("titolo").regex(filter.getTitolo(), "i"));
+        if (filter.getAutori() != null && !filter.getAutori().isEmpty())
+            query.addCriteria(Criteria.where("autori").regex(filter.getAutori().get(0).trim(), "i"));
+        if (filter.getIsbn() != null)
+            query.addCriteria(Criteria.where("isbn").is(filter.getIsbn()));
+        if (filter.getDisponibile() != null)
+            query.addCriteria(Criteria.where("disponibile").is(filter.getDisponibile()));
+
+        query.with(PageRequest.of(page, size));
+        return mongoTemplate.find(query, Libro.class);
     }
 
-    public Boolean update(Libro libro) {
-        if (libro == null)
-            return false;
-        for (Libro l : catalogo) {
-            if (l.getId().equals(libro.getId())) {
-                l.setTitolo(libro.getTitolo());
-                l.setAutori(libro.getAutori());
-                l.setIsbn(libro.getIsbn());
-                l.setDisponibile(libro.getDisponibile());
-                return true;
-            }
-        }
-        return false;
+    public Libro create(Libro libro) {
+
+        return mongoTemplate.insert(libro);
     }
 
-    public Boolean delete(Long id) {
+    public Libro update(Libro libro) {
+        return mongoTemplate.save(libro);
+    }
 
-        return catalogo.removeIf(l -> l.getId().equals(id));
+    public boolean delete(String id) {
+        DeleteResult result = mongoTemplate.remove(
+                new Query(Criteria.where("_id").is(id)), Libro.class
+        );
+        return result.getDeletedCount() > 0;
     }
 }
