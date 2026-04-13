@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: API Biblioteca
+  description: API per la gestione dei libri
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Server locale
+
+paths:
+  /api/libri:
+/api/libri:
+    get:
+      summary: Ricerca filtrata dei libri
+      description: Recupera una lista di libri filtrabile per vari criteri e paginata.
+      parameters:
+        - name: id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: titolo
+          in: query
+          schema: { type: string }
+        - name: autore
+          in: query
+          schema: { type: string }
+        - name: isbn
+          in: query
+          schema: { type: string }
+        - name: disponibile
+          in: query
+          schema: { type: boolean }
+        - name: page
+          in: query
+          description: Numero della pagina (parte da 0)
+          schema: { type: integer, default: 0 }
+        - name: size
+          in: query
+          description: Numero di elementi per pagina
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Lista di libri recuperata con successo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Libro'
+        '404':
+          description: Errore di validazione o dati duplicati
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Bad request
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Creazione fallita
+        '500':
+          description: Unexpected error
+
+    post:
+      summary: Crea un nuovo libro
+      description: Inserisce un nuovo libro nel sistema
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Libro'
+      responses:
+        '201':
+          description: Libro creato con successo
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Libro creato
+        '403':
+          description: Bad request
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Creazione fallita
+        '500':
+          description: Unexpected error
+
+
+  /api/libri/{id}:
+    get:
+      summary: Ottiene un libro per ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID del libro
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Libro trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Libro'
+        '404':
+          description: Libro non trovato
+        '500':
+          description: Unexpected error
+    put:
+      summary: Aggiorna un libro
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID del libro
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Libro'
+      responses:
+        '200':
+          description: Libro aggiornato
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Libro aggiornato
+        '404':
+          description: Libro non trovato
+
+    delete:
+      summary: Elimina un libro
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID del libro
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Libro eliminato
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Libro eliminato
+        '404':
+          description: Libro non trovato
+        '500':
+          description: Unexpected error
+
+components:
+  schemas:
+    Libro:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        titolo:
+          type: string
+          example: Il nome della rosa
+        autori:
+          type: string
+          example: Umberto Eco
+        disponibile:
+          type: boolean
+          example: true
+        isbn:
+          type: string
+          example: 978-88-8080-123-4
+        
+      required:
+        - titolo
+        - autori
+        - disponibile
+        - isbn
