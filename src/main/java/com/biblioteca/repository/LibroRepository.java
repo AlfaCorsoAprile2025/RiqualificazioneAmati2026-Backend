@@ -59,6 +59,15 @@ public class LibroRepository {
         return mongoTemplate.find(query, Libro.class);
     }
 
+    public List<Libro> findById(LibroFilter filter) {
+        Query query = new Query();
+
+        if (filter.getId() != null)
+            query.addCriteria(Criteria.where("_id").is(filter.getId()));
+
+        return mongoTemplate.find(query, Libro.class);
+    }
+
     public Libro create(Libro libro) {
 
         return mongoTemplate.insert(libro);
